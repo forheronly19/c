@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>read when</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Crimson+Pro:ital,wght@0,300;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ink: #1a1410;
+    --paper: #f7f2ea;
+    --paper-warm: #efe8d8;
+    --paper-deep: #e3d9c8;
+    --wax: #8b3a3a;
+    --wax-light: #b85c5c;
+    --gold: #c4984a;
+    --gold-light: #e8c078;
+    --string: #7a6a52;
+    --shadow: rgba(26,20,16,0.15);
+  }
+
+  html, body {
+    min-height: 100%;
+    background: #1a1714;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  /* Background texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 20%, #2a1f18 0%, transparent 70%),
+      radial-gradient(ellipse 60% 80% at 80% 80%, #1e1510 0%, transparent 60%),
+      #1a1714;
+    z-index: 0;
+  }
+
+  /* Floating dust particles */
+  .dust {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .dust span {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: rgba(196,152,74,0.4);
+    border-radius: 50%;
+    animation: float linear infinite;
+  }
+
+  @keyframes float {
+    0% { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 0.5; }
+    100% { transform: translateY(-10vh) translateX(30px); opacity: 0; }
+  }
+
+  .page {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5vh 1.5rem 8vh;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 4rem;
+    opacity: 0;
+    animation: fadeUp 1.2s ease forwards 0.3s;
+  }
+
+  .header-label {
+    font-family: 'Crimson Pro', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.35em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .header h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 300;
+    color: var(--paper);
+    line-height: 1.2;
+    font-style: italic;
+  }
+
+  .header-sub {
+    font-size: 0.95rem;
+    color: rgba(247,242,234,0.45);
+    margin-top: 0.75rem;
+    font-style: italic;
+    font-weight: 300;
+  }
+
+  /* Divider */
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.5rem auto;
+    width: 200px;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 0.5px;
+    background: var(--gold);
+    opacity: 0.4;
+  }
+  .divider-dot {
+    width: 4px;
+    height: 4px;
+    background: var(--gold);
+    border-radius: 50%;
+    opacity: 0.6;
+  }
+
+  /* Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 2rem;
+    max-width: 900px;
+    width: 100%;
+  }
+
+  /* Envelope */
+  .envelope-wrap {
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.8s ease forwards;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .envelope {
+    position: relative;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.3s ease;
+  }
+
+  .envelope:hover {
+    transform: translateY(-4px);
+  }
+
+  .envelope-body {
+    position: relative;
+    background: var(--paper);
+    border-radius: 3px;
+    padding: 2rem 1.75rem 1.75rem;
+    box-shadow:
+      0 2px 8px rgba(0,0,0,0.3),
+      0 8px 32px rgba(0,0,0,0.25),
+      inset 0 0 0 0.5px rgba(26,20,16,0.1);
+    overflow: hidden;
+    min-height: 180px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* Paper texture lines */
+  .envelope-body::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 27px,
+      rgba(26,20,16,0.04) 27px,
+      rgba(26,20,16,0.04) 28px
+    );
+    pointer-events: none;
+  }
+
+  /* Envelope flap */
+  .envelope-flap {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 50%;
+    overflow: hidden;
+    z-index: 2;
+    transform-origin: top;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .envelope-flap::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -10px; right: -10px;
+    height: 200%;
+    background: var(--paper-warm);
+    clip-path: polygon(50% 100%, 0% 0%, 100% 0%);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .envelope:hover .envelope-flap {
+    transform: rotateX(-35deg);
+  }
+
+  /* Seal */
+  .seal {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -30%);
+    z-index: 3;
+    width: 38px;
+    height: 38px;
+    background: var(--wax);
+    border-radius: 50%;
+    box-shadow:
+      0 2px 6px rgba(0,0,0,0.4),
+      inset 0 1px 0 rgba(255,255,255,0.1),
+      inset 0 -2px 4px rgba(0,0,0,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+
+  .seal::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    border: 0.5px solid rgba(255,255,255,0.15);
+  }
+
+  .seal-letter {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 14px;
+    color: rgba(255,255,255,0.85);
+    font-style: italic;
+    font-weight: 300;
+    position: relative;
+    z-index: 1;
+  }
+
+  .envelope:hover .seal {
+    transform: translate(-50%, -30%) scale(1.05);
+  }
+
+  /* Label */
+  .envelope-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--string);
+    margin-bottom: 0.5rem;
+    font-family: 'Crimson Pro', serif;
+  }
+
+  .envelope-title {
+    font-size: 1.3rem;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--ink);
+    line-height: 1.4;
+  }
+
+  /* Corner stamp decoration */
+  .stamp {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 40px;
+    border: 1px solid rgba(26,20,16,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .stamp::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border: 0.5px dashed rgba(26,20,16,0.12);
+  }
+
+  /* String decoration on some envelopes */
+  .string-wrap {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .string-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--string);
+    opacity: 0.4;
+  }
+
+  /* Modal overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,8,6,0.88);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    backdrop-filter: blur(4px);
+  }
+
+  .overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* Letter */
+  .letter {
+    position: relative;
+    background: var(--paper);
+    max-width: 560px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+    border-radius: 2px;
+    padding: 3rem 3rem 2.5rem;
+    box-shadow:
+      0 4px 16px rgba(0,0,0,0.4),
+      0 24px 64px rgba(0,0,0,0.5),
+      inset 0 0 0 0.5px rgba(26,20,16,0.08);
+    transform: scale(0.94) translateY(10px);
+    transition: transform 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+  }
+
+  .overlay.open .letter {
+    transform: scale(1) translateY(0);
+  }
+
+  /* Letter lines */
+  .letter::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 31px,
+      rgba(26,20,16,0.05) 31px,
+      rgba(26,20,16,0.05) 32px
+    );
+    pointer-events: none;
+  }
+
+  .letter-tag {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 1.5rem;
+    font-family: 'Crimson Pro', serif;
+  }
+
+  .letter h2 {
+    font-size: 1.8rem;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--ink);
+    margin-bottom: 2rem;
+    line-height: 1.3;
+  }
+
+  .letter-body {
+    font-size: 1.05rem;
+    line-height: 1.9;
+    font-weight: 300;
+    color: #2a221a;
+    font-style: italic;
+    position: relative;
+    z-index: 1;
+  }
+
+  .letter-body p + p {
+    margin-top: 1.2rem;
+  }
+
+  .letter-sign {
+    margin-top: 2.5rem;
+    font-size: 1.5rem;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--ink);
+    opacity: 0.7;
+  }
+
+  .letter-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    background: none;
+    border: none;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.4;
+    transition: opacity 0.2s;
+    font-size: 20px;
+    color: var(--ink);
+    font-family: serif;
+  }
+
+  .letter-close:hover { opacity: 0.8; }
+
+  /* Wax seal on letter */
+  .letter-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: var(--wax);
+    border-radius: 50%;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 2px 8px rgba(139,58,58,0.4);
+    position: relative;
+  }
+
+  .letter-seal::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    border: 0.5px solid rgba(255,255,255,0.15);
+  }
+
+  .letter-seal-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 16px;
+    color: rgba(255,255,255,0.85);
+    font-style: italic;
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 5rem;
+    text-align: center;
+    opacity: 0;
+    animation: fadeUp 1s ease forwards 1.5s;
+  }
+
+  .footer p {
+    font-size: 0.85rem;
+    color: rgba(247,242,234,0.25);
+    font-style: italic;
+    letter-spacing: 0.05em;
+  }
+
+  /* Scroll */
+  .letter::-webkit-scrollbar { width: 4px; }
+  .letter::-webkit-scrollbar-track { background: transparent; }
+  .letter::-webkit-scrollbar-thumb { background: rgba(26,20,16,0.2); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    .letter { padding: 2rem 1.5rem 2rem; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Dust particles -->
+<div class="dust" id="dust"></div>
+
+<div class="page">
+  <div class="header">
+    <p class="header-label">for you, always</p>
+    <h1>read when...</h1>
+    <div class="divider"><span class="divider-dot"></span></div>
+    <p class="header-sub">open whichever one you need right now</p>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="footer">
+    <p>sealed with everything i have &nbsp;&#10022;&nbsp; yours, always</p>
+  </div>
+</div>
+
+<!-- Letter overlay -->
+<div class="overlay" id="overlay">
+  <div class="letter" id="letter">
+    <button class="letter-close" id="closeBtn">&#10005;</button>
+    <div class="letter-seal"><span class="letter-seal-text">&#9829;</span></div>
+    <p class="letter-tag" id="letterTag"></p>
+    <h2 id="letterTitle"></h2>
+    <div class="letter-body" id="letterBody"></div>
+    <p class="letter-sign">— always yours</p>
+  </div>
+</div>
+
+<script>
+const letters = [
+  {
+    label: "open this",
+    title: "when you miss me",
+    stamp: "🌊",
+    message: `<p>hey. i know this distance is heavy right now. i know you're somewhere looking at your phone and wishing it could just close the gap between us, and i wish it could too.</p>
+    <p>but here's what i want you to remember — every time you miss me, that's just proof of something real. you don't ache for things that don't matter. and i'm aching for you too, right now, probably at the same time you're reading this.</p>
+    <p>go find the ocean if you can. or a picture of it. stand there and think about how the same water connects us somehow, all of it moving. i like that. i like that we're never really separated by something that isn't also touching us both.</p>
+    <p>i'll be there before you know it. and when i am, we're not going to waste a single second.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you're mad at me",
+    stamp: "🕯",
+    message: `<p>okay. you're frustrated. maybe i said something stupid, or i wasn't there when i should've been, or you're just tired of everything being harder than it needs to be.</p>
+    <p>you're allowed to be mad. i'm not writing this to talk you out of it.</p>
+    <p>i'm writing this because i want you to know — even when we're fighting, even when you want to throw your phone across the room, i am not going anywhere. i chose you and i keep choosing you, including right now, especially right now.</p>
+    <p>when you're ready, tell me what's actually going on. not what you think i want to hear. the real thing. i can take it. i'd rather have the hard conversation than the silence.</p>
+    <p>i love you, even when it's messy.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you need to laugh",
+    stamp: "✦",
+    message: `<p>okay stop. i need you to picture me trying to parallel park. just — really visualize it. three attempts, hazard lights on, someone waiting behind me, fully sweating.</p>
+    <p>or remember that time i sent you that voice note and immediately sent "ignore that" but you'd already listened to it. that voice note. you know which one.</p>
+    <p>here's the thing about you when you laugh — you go completely. like your whole face gives in to it and you can't stop even when you try. it's the most beautiful thing. i would do genuinely embarrassing things just to see it.</p>
+    <p>so laugh. at me, at something stupid online, at nothing at all. you're allowed to have a good day even when things are hard. joy is not a betrayal of anything.</p>
+    <p>also you have a ridiculous laugh and i mean that as the highest compliment.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you feel far away",
+    stamp: "◇",
+    message: `<p>not far from me — far from yourself. like something in you went quiet and you're not sure where it went.</p>
+    <p>i know that feeling. it's disorienting, like you're watching yourself from outside and nothing feels quite yours.</p>
+    <p>i want to tell you something true: you are not your worst days. you are not the version of yourself that couldn't get out of bed, or cried over nothing, or felt numb for no reason. those days are part of you but they are not the whole story.</p>
+    <p>the whole story includes the way you see things that other people miss. the way you love people fiercely even when you're scared. the way you keep going even when going is hard.</p>
+    <p>you don't have to perform okayness for anyone, including me. come back to yourself at your own pace. i'll be here when you do.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you can't sleep",
+    stamp: "☽",
+    message: `<p>it's late. your brain won't stop. the ceiling is very interesting apparently.</p>
+    <p>i wish i was there to talk until you fell asleep, which you always do before me, by the way. without fail. i'd be mid-sentence and you'd just — gone. it was annoying and perfect.</p>
+    <p>here's what i want you to do: close your eyes and just be somewhere with me for a minute. pick anywhere. the beach at night, or that cafe we said we'd go to, or just sitting on the floor of your room with bad music on. wherever. i'm there too. we're not doing anything important. we're just in the same place.</p>
+    <p>breathe. the things you're worried about will still be there tomorrow, and tomorrow you'll have more energy to face them. tonight you just need to rest.</p>
+    <p>i love you. good night, rasmalai.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you doubt us",
+    stamp: "∞",
+    message: `<p>i know. this is hard in ways that are specific and exhausting. the time zones, the not knowing when, the constant background noise of it. i know you're not always sure it's worth it.</p>
+    <p>i can't promise you it'll be easy. i can't give you a certain date or a fixed plan. what i can tell you is that i have never been more sure of a person in my life than i am of you. not in a naive way. in a real, eyes-open, i-know-exactly-what-this-costs way.</p>
+    <p>you are worth every hard thing about this. the distance doesn't change what this is. it just means we have to hold it more carefully than most people do.</p>
+    <p>i'm not going anywhere. and i think somewhere in you, you know that. you wouldn't be here if you didn't.</p>
+    <p>we're going to be okay. i genuinely believe that.</p>`
+  },
+  {
+    label: "open this",
+    title: "when you need to feel loved",
+    stamp: "♡",
+    message: `<p>then let me just say it plainly for once without trying to be clever about it.</p>
+    <p>i love the way your mind works. i love that you notice things. i love how you care about people, how much you feel everything, how you can't not. i love your voice when you're excited about something and the way you get when you're tired. i love arguing with you and making up and the stupid in-jokes that don't make sense to anyone else.</p>
+    <p>i love that you're still here. i love that you chose this, chose me, when you could've chosen something easier.</p>
+    <p>you are loved. not in a vague, general way. specifically. completely. you, exactly as you are right now, uncertain and tired and real — you are so loved.</p>
+    <p>i hope you let yourself feel it.</p>`
+  },
+  {
+    label: "open this",
+    title: "when everything feels like too much",
+    stamp: "~",
+    message: `<p>okay. put the to-do list down. whatever you're carrying right now — school, family, pressure, expectations, the thing you didn't say and the thing you shouldn't have — put it down for five minutes. it'll be there.</p>
+    <p>you don't have to have everything figured out. you're not behind. you're not failing. you're a person in the middle of a hard stretch, doing more than you probably give yourself credit for.</p>
+    <p>the version of you that has it all together is not more worthy of love than the version reading this right now, overwhelmed and unsure. this version. this exact one.</p>
+    <p>just take the next small step. not all the steps. one. and if you can't do that, then just breathe. that's enough for now.</p>
+    <p>i've got you even from here.</p>`
+  }
+];
+
+// Spawn dust particles
+const dust = document.getElementById('dust');
+for (let i = 0; i < 18; i++) {
+  const s = document.createElement('span');
+  s.style.left = Math.random() * 100 + '%';
+  s.style.animationDuration = (8 + Math.random() * 14) + 's';
+  s.style.animationDelay = (Math.random() * 12) + 's';
+  s.style.opacity = Math.random() * 0.6;
+  s.style.width = s.style.height = (1 + Math.random() * 2) + 'px';
+  dust.appendChild(s);
+}
+
+// Build grid
+const grid = document.getElementById('grid');
+letters.forEach((l, i) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'envelope-wrap';
+  wrap.style.animationDelay = (0.4 + i * 0.1) + 's';
+
+  wrap.innerHTML = `
+    <div class="envelope" data-index="${i}">
+      <div class="envelope-body">
+        <div class="envelope-flap"></div>
+        <div class="seal"><span class="seal-letter">&#9825;</span></div>
+        <div class="stamp">${l.stamp}</div>
+        <p class="envelope-label">${l.label}</p>
+        <p class="envelope-title">${l.title}</p>
+        <div class="string-wrap">
+          <span class="string-dot"></span><span class="string-dot"></span><span class="string-dot"></span>
+        </div>
+      </div>
+    </div>`;
+
+  wrap.querySelector('.envelope').addEventListener('click', () => openLetter(i));
+  grid.appendChild(wrap);
+});
+
+// Open letter
+function openLetter(i) {
+  const l = letters[i];
+  document.getElementById('letterTag').textContent = 'a letter for you';
+  document.getElementById('letterTitle').textContent = l.title;
+  document.getElementById('letterBody').innerHTML = l.message;
+  document.getElementById('overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+document.getElementById('closeBtn').addEventListener('click', closeLetter);
+document.getElementById('overlay').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('overlay')) closeLetter();
+});
+
+function closeLetter() {
+  document.getElementById('overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLetter(); });
+</script>
+</body>
+</html>
+            
